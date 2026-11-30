@@ -671,11 +671,15 @@ public class SuppressionRule {
             Double v3Score = v.getCvssV3() != null ? v.getCvssV3().getCvssData().getBaseScore() : null;
             Double v4Score = v.getCvssV4() != null ? v.getCvssV4().getCvssData().getBaseScore() : null;
 
-            // only if all version indicate suppression will the vulnerability be suppressed
-            // so if we are missing data (score or threshold) for a specific version we assume suppression
-            boolean cvssV2CheckSuppressing = v2Score == null || v2Score < v2SuppressionThreshold;
-            boolean cvssV3CheckSuppressing = v3Score == null || v3Score < v3SuppressionThreshold;
-            boolean cvssV4CheckSuppressing = v4Score == null || v4Score < v4SuppressionThreshold;
+            // Only configured CVSS versions participate in the check. If a
+            // configured version has no matching score on the vulnerability,
+            // the rule cannot establish that the score is below its threshold.
+            boolean cvssV2CheckSuppressing = !hasCvssV2Below()
+                    || (v2Score != null && v2Score < v2SuppressionThreshold);
+            boolean cvssV3CheckSuppressing = !hasCvssV3Below()
+                    || (v3Score != null && v3Score < v3SuppressionThreshold);
+            boolean cvssV4CheckSuppressing = !hasCvssV4Below()
+                    || (v4Score != null && v4Score < v4SuppressionThreshold);
 
             return cvssV2CheckSuppressing && cvssV3CheckSuppressing && cvssV4CheckSuppressing;
         }

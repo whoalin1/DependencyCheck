@@ -391,6 +391,7 @@ class SuppressionRuleTest extends BaseTest {
         // rule with only a V3 threshold
         SuppressionRule rule = new SuppressionRule();
         rule.addCvssV3Below(7.0);
+        rule.process(dependency);
 
         assertEquals(1, dependency.getVulnerabilities().size(),
                 "Since threshold and score versions are different versions the vuln should not be suppressed");
