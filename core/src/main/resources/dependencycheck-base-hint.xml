@@ -304,35 +304,64 @@
          three product CPEs with independent version streams, while older CVEs remain registered
          under the legacy product names covered by the hints above. The artifactId suffix
          determines the product line: -jdk* is the rolling BC Java line, -lts*on is the
-         Java LTS line and -fips is the BC-FJA (FIPS API) line. -->
+         Java LTS line and -fips is the BC-FJA (FIPS API) line. The patterns are restricted
+         to the artifact families published in org.bouncycastle because filenames alone are
+         weak evidence. Filename evidence only supplies the product side of the match; the
+         vendor side must still come from the jar contents or build metadata. -->
     <hint>
         <given>
-            <evidence regex="true" type="product" source="pom" name="artifactid" value="^bc[a-z0-9-]*-jdk\d.*$"/>
-            <evidence regex="true" type="product" source="file" name="name" value="^bc[a-z0-9-]*-jdk\d.*$"/>
+            <evidence type="vendor" source="pom" name="groupid" value="org.bouncycastle"/>
         </given>
         <add>
-            <evidence type="product" source="hint analyzer" name="product" value="bc-java" confidence="HIGHEST"/>
             <evidence type="vendor" source="hint analyzer" name="vendor" value="bouncycastle" confidence="HIGHEST"/>
         </add>
     </hint>
     <hint>
         <given>
-            <evidence regex="true" type="product" source="pom" name="artifactid" value="^bc[a-z0-9-]*-lts\d+on$"/>
-            <evidence regex="true" type="product" source="file" name="name" value="^bc[a-z0-9-]*-lts\d+on$"/>
+            <evidence regex="true" type="product" source="pom" name="artifactid" value="^bc(prov|prov-ext|pkix|tls|util|mail|jmail|pg|tsp|mls)(-debug)?-jdk\d+(on|to18|\+)?$"/>
         </given>
         <add>
-            <evidence type="product" source="hint analyzer" name="product" value="bouncy_castle_for_java_lts" confidence="HIGHEST"/>
-            <evidence type="vendor" source="hint analyzer" name="vendor" value="bouncycastle" confidence="HIGHEST"/>
+            <evidence type="product" source="hint analyzer" name="product" value="bc-java" confidence="HIGH"/>
         </add>
     </hint>
     <hint>
         <given>
-            <evidence regex="true" type="product" source="pom" name="artifactid" value="^bc[a-z0-9-]*-fips(-debug)?$"/>
-            <evidence regex="true" type="product" source="file" name="name" value="^bc[a-z0-9-]*-fips(-debug)?$"/>
+            <evidence regex="true" type="product" source="file" name="name" value="^bc(prov|prov-ext|pkix|tls|util|mail|jmail|pg|tsp|mls)(-debug)?-jdk\d+(on|to18|\+)?$"/>
         </given>
         <add>
-            <evidence type="product" source="hint analyzer" name="product" value="fips_java_api" confidence="HIGHEST"/>
-            <evidence type="vendor" source="hint analyzer" name="vendor" value="bouncycastle" confidence="HIGHEST"/>
+            <evidence type="product" source="hint analyzer" name="product" value="bc-java" confidence="MEDIUM"/>
+        </add>
+    </hint>
+    <hint>
+        <given>
+            <evidence regex="true" type="product" source="pom" name="artifactid" value="^bc(prov|pkix|tls|util|mail|jmail|pg)(-debug)?-lts\d+on$"/>
+        </given>
+        <add>
+            <evidence type="product" source="hint analyzer" name="product" value="bouncy_castle_for_java_lts" confidence="HIGH"/>
+        </add>
+    </hint>
+    <hint>
+        <given>
+            <evidence regex="true" type="product" source="file" name="name" value="^bc(prov|pkix|tls|util|mail|jmail|pg)(-debug)?-lts\d+on$"/>
+        </given>
+        <add>
+            <evidence type="product" source="hint analyzer" name="product" value="bouncy_castle_for_java_lts" confidence="MEDIUM"/>
+        </add>
+    </hint>
+    <hint>
+        <given>
+            <evidence regex="true" type="product" source="pom" name="artifactid" value="^bc(jmail|mail|pg|pkix|qc-addon|tls|util)?-fips(-debug)?$"/>
+        </given>
+        <add>
+            <evidence type="product" source="hint analyzer" name="product" value="fips_java_api" confidence="HIGH"/>
+        </add>
+    </hint>
+    <hint>
+        <given>
+            <evidence regex="true" type="product" source="file" name="name" value="^bc(jmail|mail|pg|pkix|qc-addon|tls|util)?-fips(-debug)?$"/>
+        </given>
+        <add>
+            <evidence type="product" source="hint analyzer" name="product" value="fips_java_api" confidence="MEDIUM"/>
         </add>
     </hint>
     <hint>

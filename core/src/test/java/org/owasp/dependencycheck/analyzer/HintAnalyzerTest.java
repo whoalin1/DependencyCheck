@@ -17,6 +17,7 @@ package org.owasp.dependencycheck.analyzer;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.owasp.dependencycheck.BaseDBTestCase;
 import org.owasp.dependencycheck.BaseTest;
 import org.owasp.dependencycheck.Engine;
@@ -27,6 +28,8 @@ import org.owasp.dependencycheck.dependency.EvidenceType;
 import org.owasp.dependencycheck.utils.Settings;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -175,28 +178,87 @@ class HintAnalyzerTest extends BaseDBTestCase {
                     sdep = d;
                 }
             }
-            final Evidence bcProduct = new Evidence("hint analyzer", "product", "bc-java", Confidence.HIGHEST, true);
+            final Evidence bcProduct = new Evidence("hint analyzer", "product", "bc-java", Confidence.MEDIUM, true);
             final Evidence bcVendor = new Evidence("hint analyzer", "vendor", "bouncycastle", Confidence.HIGHEST, true);
-            final Evidence ltsProduct = new Evidence("hint analyzer", "product", "bouncy_castle_for_java_lts", Confidence.HIGHEST, true);
-            final Evidence fipsProduct = new Evidence("hint analyzer", "product", "fips_java_api", Confidence.HIGHEST, true);
+            final Evidence ltsProduct = new Evidence("hint analyzer", "product", "bouncy_castle_for_java_lts", Confidence.MEDIUM, true);
+            final Evidence fipsProduct = new Evidence("hint analyzer", "product", "fips_java_api", Confidence.MEDIUM, true);
 
             assertTrue(bcdep.contains(EvidenceType.PRODUCT, bcProduct));
-            assertTrue(bcdep.contains(EvidenceType.VENDOR, bcVendor));
+            assertFalse(bcdep.contains(EvidenceType.VENDOR, bcVendor));
             assertFalse(bcdep.contains(EvidenceType.PRODUCT, ltsProduct));
             assertFalse(bcdep.contains(EvidenceType.PRODUCT, fipsProduct));
 
             assertTrue(ltsdep.contains(EvidenceType.PRODUCT, ltsProduct));
-            assertTrue(ltsdep.contains(EvidenceType.VENDOR, bcVendor));
+            assertFalse(ltsdep.contains(EvidenceType.VENDOR, bcVendor));
             assertFalse(ltsdep.contains(EvidenceType.PRODUCT, bcProduct));
             assertFalse(ltsdep.contains(EvidenceType.PRODUCT, fipsProduct));
 
             assertTrue(fipsdep.contains(EvidenceType.PRODUCT, fipsProduct));
-            assertTrue(fipsdep.contains(EvidenceType.VENDOR, bcVendor));
+            assertFalse(fipsdep.contains(EvidenceType.VENDOR, bcVendor));
             assertFalse(fipsdep.contains(EvidenceType.PRODUCT, bcProduct));
             assertFalse(fipsdep.contains(EvidenceType.PRODUCT, ltsProduct));
 
             assertFalse(sdep.contains(EvidenceType.PRODUCT, bcProduct));
             assertFalse(sdep.contains(EvidenceType.VENDOR, bcVendor));
+        }
+    }
+
+    /**
+     * Test that pom metadata supplies high-confidence product and vendor
+     * evidence for the current Bouncy Castle product CPEs.
+     */
+    @Test
+    void testAnalyzeBouncyCastlePomEvidence() throws Exception {
+        getSettings().removeProperty(Settings.KEYS.HINTS_FILE);
+        HintAnalyzer instance = new HintAnalyzer();
+        instance.initialize(getSettings());
+        instance.prepare(null);
+        Dependency dependency = new Dependency();
+        dependency.addEvidence(EvidenceType.VENDOR, "pom", "groupid", "org.bouncycastle", Confidence.HIGHEST);
+        dependency.addEvidence(EvidenceType.PRODUCT, "pom", "artifactid", "bcprov-jdk18on", Confidence.HIGHEST);
+
+        instance.analyze(dependency, null);
+
+        assertTrue(dependency.contains(EvidenceType.VENDOR,
+                new Evidence("hint analyzer", "vendor", "bouncycastle", Confidence.HIGHEST, true)));
+        assertTrue(dependency.contains(EvidenceType.PRODUCT,
+                new Evidence("hint analyzer", "product", "bc-java", Confidence.HIGH, true)));
+    }
+
+    /**
+     * Test that a lookalike filename neither matches the broad jdk prefix nor
+     * creates Bouncy Castle vendor evidence without Bouncy Castle content.
+     */
+    @Test
+    void testAnalyzeBouncyCastleRejectsWeakFilenameEvidence(@TempDir Path tempDir) throws Exception {
+        File bcutil = BaseTest.getResourceAsFile(this, "bcutil-jdk18on-1.83.jar");
+        File spring = BaseTest.getResourceAsFile(this, "spring-core-3.0.0.RELEASE.jar");
+        Path lookalike = tempDir.resolve("bcc-jdk1-1.0.jar");
+        Path renamed = tempDir.resolve("bcprov-jdk18on-1.83.jar");
+        Files.copy(bcutil.toPath(), lookalike);
+        Files.copy(spring.toPath(), renamed);
+        getSettings().setBoolean(Settings.KEYS.AUTO_UPDATE, false);
+        getSettings().setBoolean(Settings.KEYS.ANALYZER_NEXUS_ENABLED, false);
+        getSettings().setBoolean(Settings.KEYS.ANALYZER_CENTRAL_ENABLED, false);
+        try (Engine engine = new Engine(getSettings())) {
+            engine.scan(lookalike.toFile());
+            engine.scan(renamed.toFile());
+            engine.analyzeDependencies();
+            Dependency lookalikeDependency = null;
+            Dependency renamedDependency = null;
+            for (Dependency d : engine.getDependencies()) {
+                if (d.getActualFile().equals(lookalike.toFile())) {
+                    lookalikeDependency = d;
+                } else if (d.getActualFile().equals(renamed.toFile())) {
+                    renamedDependency = d;
+                }
+            }
+            final Evidence bcProduct = new Evidence("hint analyzer", "product", "bc-java", Confidence.MEDIUM, true);
+            final Evidence bcVendor = new Evidence("hint analyzer", "vendor", "bouncycastle", Confidence.HIGHEST, true);
+
+            assertFalse(lookalikeDependency.contains(EvidenceType.PRODUCT, bcProduct));
+            assertTrue(renamedDependency.contains(EvidenceType.PRODUCT, bcProduct));
+            assertFalse(renamedDependency.contains(EvidenceType.VENDOR, bcVendor));
         }
     }
 
